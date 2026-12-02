@@ -776,7 +776,7 @@ body.role-emp .pg-cell{cursor:default}
   <aside class="sidebar" id="sidebar">
     <div class="brand">
       <img id="brand-logo" class="brand-logo" alt="Excavations R.S.R.">
-      <div class="txt"><b>Gestion des opérations</b><span>Excavations R.S.R. inc.</span><span class="buildstamp" style="font-size:9.5px;opacity:.6;letter-spacing:.3px">v. 2026-11-26-K</span></div>
+      <div class="txt"><b>Gestion des opérations</b><span>Excavations R.S.R. inc.</span><span class="buildstamp" style="font-size:9.5px;opacity:.6;letter-spacing:.3px">v. 2026-12-02-L</span></div>
     </div>
     <nav class="nav" id="nav">
       <a href="#dashboard" data-v="dashboard" class="active">
@@ -3880,7 +3880,7 @@ function printDispatch(){
   const mon=dispMon();const days=[];for(let i=0;i<5;i++){const d=new Date(mon);d.setDate(mon.getDate()+i);days.push(isoLocal(d));}
   const monIso=days[0],sunIso=days[4];
   const dnames=days.map(d=>{const dt=new Date(d+"T00:00:00");return cap(dt.toLocaleDateString("fr-CA",{weekday:"short",day:"numeric",month:"short"}));});
-  const projs=DATA.projets.filter(p=>["obtenu","en_cours"].includes(p.statut)).sort((a,b)=>a.numero<b.numero?1:-1);
+  const projs=DATA.projets.filter(p=>p.statut!=="perdu"&&(["obtenu","en_cours"].includes(p.statut)||(DATA.affectations||[]).some(a=>a.projetId===p.id&&days.some(d=>coversDay(a,d))))).sort((a,b)=>a.numero<b.numero?1:-1);
   const codeMatch=(a,rd)=>rd.codeId==null?true:(rd.codeId==="__none__"?!a.codeId:a.codeId===rd.codeId);
   const rowDefs=[];
   const projsShown=(typeof dispOnlyAssigned==="undefined"||dispOnlyAssigned)?projs.filter(pr=>(DATA.affectations||[]).some(a=>a.projetId===pr.id&&days.some(d=>coversDay(a,d)))):projs;
@@ -4132,7 +4132,7 @@ function renderDispatch(){
   const admin=(typeof isAdmin!=="function"||isAdmin());
   const mon=dispMon();const days=[];for(let i=0;i<5;i++){const d=new Date(mon);d.setDate(mon.getDate()+i);days.push(isoLocal(d));}
   const monIso=days[0],sunIso=days[4];
-  const projs=DATA.projets.filter(p=>["obtenu","en_cours"].includes(p.statut)).sort((a,b)=>a.numero<b.numero?1:-1);
+  const projs=DATA.projets.filter(p=>p.statut!=="perdu"&&(["obtenu","en_cours"].includes(p.statut)||(DATA.affectations||[]).some(a=>a.projetId===p.id&&days.some(d=>coversDay(a,d))))).sort((a,b)=>a.numero<b.numero?1:-1);
   const dnames=days.map(d=>{const dt=new Date(d+"T00:00:00");return cap(dt.toLocaleDateString("fr-CA",{weekday:"short"}))+" "+dt.getDate();});
   const codeMatch=(a,rd)=>rd.codeId==null?true:(rd.codeId==="__none__"?!a.codeId:a.codeId===rd.codeId);
   const rowDefs=[];
