@@ -776,7 +776,7 @@ body.role-emp .pg-cell{cursor:default}
   <aside class="sidebar" id="sidebar">
     <div class="brand">
       <img id="brand-logo" class="brand-logo" alt="Excavations R.S.R.">
-      <div class="txt"><b>Gestion des opérations</b><span>Excavations R.S.R. inc.</span><span class="buildstamp" style="font-size:9.5px;opacity:.6;letter-spacing:.3px">v. 2026-12-02-M</span></div>
+      <div class="txt"><b>Gestion des opérations</b><span>Excavations R.S.R. inc.</span><span class="buildstamp" style="font-size:9.5px;opacity:.6;letter-spacing:.3px">v. 2026-12-02-O</span></div>
     </div>
     <nav class="nav" id="nav">
       <a href="#dashboard" data-v="dashboard" class="active">
@@ -888,9 +888,16 @@ const SEED = {"projets":[{"id":"p1","numero":"23-93","nom":"2700 EINSTEIN","clie
 const DB_NAME="rsr_ops_db", DB_VER=6, STORES=["projets","ressources","affectations","vacances","equipes","clients","pointages","inspections","fournisseurs","outils","meta"];
 let sb=null; /* client Supabase */
 async function idbAll(store){
-  const {data,error}=await sb.from(store).select("id,data");
-  if(error){console.warn("idbAll "+store+" :",error.message||error);return [];}
-  return (data||[]).map(r=>Object.assign({},r.data||{},{id:r.id}));
+  const PAGE=1000;let from=0;const all=[];
+  while(true){
+    const {data,error}=await sb.from(store).select("id,data").range(from,from+PAGE-1);
+    if(error){console.warn("idbAll "+store+" :",error.message||error);break;}
+    if(!data||!data.length)break;
+    for(const r of data)all.push(r);
+    if(data.length<PAGE)break;
+    from+=PAGE;
+  }
+  return all.map(r=>Object.assign({},r.data||{},{id:r.id}));
 }
 async function idbPut(store,val){
   const {error}=await sb.from(store).upsert({id:val.id,data:val,updated_at:new Date().toISOString()});
@@ -2779,14 +2786,14 @@ async function completeTeams(){
         if(present.has(rid))continue;
         if(!DATA.ressources.find(r=>r.id===rid))continue;
         if(typeof vacOverlaps==="function"&&vacOverlaps(rid,deb,fin))continue;
-        _toAdd.push({id:uid("a"),projetId,ressourceId:rid,codeId,dateDebut:deb,dateFin:fin,heures:(typeof DEFAULT_HEURES!=="undefined"?DEFAULT_HEURES:8),role:""});
+        _toAdd.push({id:uid("a"),projetId,ressourceId:rid,codeId,dateDebut:deb,dateFin:fin,demi:false,heures:(typeof DEFAULT_HEURES!=="undefined"?DEFAULT_HEURES:8),operateurId:null,role:""});
         present.add(rid);added++;
       }
     }
   }
   if(!_toAdd.length){toast("Toutes les équipes sont déjà complètes \u2714","ok");return;}
   toast("Ajout de "+_toAdd.length+" ressource(s)\u2026 ne ferme pas la page","ok");
-  try{if(typeof idbPutBulk==="function"){await idbPutBulk("affectations",_toAdd);}else{for(const _r of _toAdd)await idbPut("affectations",_r);}}catch(err){toast("Erreur : "+(err&&err.message||err),"err");return;}
+  try{for(const _r of _toAdd)await idbPut("affectations",_r);}catch(err){toast("Erreur : "+(err&&err.message||err),"err");return;}
   await loadAll();
   toast("\u2705 "+_toAdd.length+" ressource"+(_toAdd.length>1?"s":"")+" ajoutée"+(_toAdd.length>1?"s":"")+" aux équipes","ok");
   if(curView==="planification"&&typeof renderPlanification==="function")renderPlanification();else if(typeof renderDispatch==="function")renderDispatch();
@@ -2900,8 +2907,8 @@ async function saveAffectation(projetIdReturn){
       const cid=(projHasCodes(projetId)&&$("#a-code"))?($("#a-code").value||null):null;
       let deb=$("#a-debut").value||null,fin=$("#a-fin").value||null;if(!deb){const _cw=curWeekDates();deb=_cw[0];fin=fin||_cw[1];}const he=Number($("#a-heures").value)||DEFAULT_HEURES,role=$("#a-role").value.trim();
       let vskip=0;const _tAdd=[];
-      for(const rid of ids){if(!DATA.ressources.find(r=>r.id===rid))continue;if((DATA.affectations||[]).some(a=>a.ressourceId===rid&&a.projetId===projetId&&(a.codeId||null)===(cid||null)&&a.dateDebut===deb&&(a.dateFin||a.dateDebut)===fin))continue;if(vacOverlaps(rid,deb,fin)){vskip++;continue;}_tAdd.push({id:uid("a"),projetId,ressourceId:rid,codeId:cid,dateDebut:deb,dateFin:fin,heures:he,role});}
-      if(_tAdd.length){try{if(typeof idbPutBulk==="function"){await idbPutBulk("affectations",_tAdd);}else{for(const _r of _tAdd)await idbPut("affectations",_r);}}catch(err){toast("Erreur : "+(err&&err.message||err),"err");return;}}
+      for(const rid of ids){if(!DATA.ressources.find(r=>r.id===rid))continue;if((DATA.affectations||[]).some(a=>a.ressourceId===rid&&a.projetId===projetId&&(a.codeId||null)===(cid||null)&&a.dateDebut===deb&&(a.dateFin||a.dateDebut)===fin))continue;if(vacOverlaps(rid,deb,fin)){vskip++;continue;}_tAdd.push({id:uid("a"),projetId,ressourceId:rid,codeId:cid,dateDebut:deb,dateFin:fin,demi:false,heures:he,operateurId:null,role});}
+      if(_tAdd.length){try{for(const _r of _tAdd)await idbPut("affectations",_r);}catch(err){toast("Erreur : "+(err&&err.message||err),"err");return;}}
       await loadAll();
       if(projetIdReturn){openProjet(projetIdReturn);}else{closeModal();}
       toast("Équipe "+team.nom+" affectée ("+(ids.length-vskip)+"/"+ids.length+")"+(vskip?" · "+vskip+" en vacances (ignoré"+(vskip>1?"s":"")+")":""),"ok");
