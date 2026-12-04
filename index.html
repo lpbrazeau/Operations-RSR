@@ -776,7 +776,7 @@ body.role-emp .pg-cell{cursor:default}
   <aside class="sidebar" id="sidebar">
     <div class="brand">
       <img id="brand-logo" class="brand-logo" alt="Excavations R.S.R.">
-      <div class="txt"><b>Gestion des opérations</b><span>Excavations R.S.R. inc.</span><span class="buildstamp" style="font-size:9.5px;opacity:.6;letter-spacing:.3px">v. 2026-12-04-Q</span></div>
+      <div class="txt"><b>Gestion des opérations</b><span>Excavations R.S.R. inc.</span><span class="buildstamp" style="font-size:9.5px;opacity:.6;letter-spacing:.3px">v. 2026-12-04-R</span></div>
     </div>
     <nav class="nav" id="nav">
       <a href="#dashboard" data-v="dashboard" class="active">
@@ -4222,7 +4222,8 @@ function openDispatchAssign(projetId,date,affId,preCode){
   const humains=DATA.ressources.filter(r=>r.type==="humaine"&&resActif(r)).sort((a,b)=>a.nom.localeCompare(b.nom));
   const meca=DATA.ressources.filter(r=>r.type==="mecanique"&&resActif(r)).sort((a,b)=>equipNum(a)-equipNum(b)||a.nom.localeCompare(b.nom));
   const _catGroups=EQUIP_CATS.concat(["__autre"]).map(cat=>{const list=meca.filter(r=>cat==="__autre"?!EQUIP_CATS.includes(r.categorie||""):(r.categorie||"")===cat);if(!list.length)return "";return `<optgroup label="🚜 ${cat==="__autre"?"Autre / non catégorisé":cat}">${list.map(r=>`<option value="${r.id}" ${ex&&ex.ressourceId===r.id?"selected":""}>${esc(resNom(r))}</option>`).join("")}</optgroup>`;}).join("");
-  const resOpts=`<optgroup label="👷 Employés">${humains.map(r=>{const vac=onVacation(r.id,date);return `<option value="${r.id}" ${ex&&ex.ressourceId===r.id?"selected":""} ${vac?"disabled":""}>${esc(resNom(r))}${vac?" · 🌴 en vacances":""}</option>`;}).join("")}</optgroup>${_catGroups}`;
+  const _teamOpts=(DATA.equipes||[]).map(t=>{const _ids=[...new Set([t.contremaitreId,...(t.membres||[])].filter(Boolean))];return `<option value="team:${t.id}">👥 ${esc(t.nom)} — toute l'équipe (${_ids.length})</option>`;}).join("");
+  const resOpts=(_teamOpts?`<optgroup label="👥 Équipes complètes">${_teamOpts}</optgroup>`:"")+`<optgroup label="👷 Employés">${humains.map(r=>{const vac=onVacation(r.id,date);return `<option value="${r.id}" ${ex&&ex.ressourceId===r.id?"selected":""} ${vac?"disabled":""}>${esc(resNom(r))}${vac?" · 🌴 en vacances":""}</option>`;}).join("")}</optgroup>${_catGroups}`;
   const opOpts=`<option value="">— aucun —</option>`+humains.map(r=>`<option value="${r.id}" ${ex&&ex.operateurId===r.id?"selected":""}>${esc(r.nom)}</option>`).join("");
   const eqCheck=meca.map(r=>`<label class="da-eqitem"><input type="checkbox" class="da-eq" value="${r.id}"> <span style="color:${catColor(r.categorie)};font-weight:800">🚜</span> ${esc(resNom(r))}${r.categorie?` <span class="muted">· ${esc(r.categorie)}</span>`:''}</label>`).join("");
   const dt=new Date(date+"T00:00:00");
@@ -4264,6 +4265,24 @@ function daProjChange(){
 async function saveDispatchAssign(projetId,date,affId){
   const _selP=$("#da-proj");if(_selP&&_selP.value)projetId=_selP.value;
   const rid=$("#da-res").value;if(!rid){toast("Choisis une ressource","err");return;}
+  if(rid.indexOf("team:")===0){
+    const _tId=rid.slice(5);const _t=(DATA.equipes||[]).find(x=>x.id===_tId);
+    if(!_t){toast("Équipe introuvable","err");return;}
+    const _cid=(projHasCodes(projetId)&&$("#da-code"))?($("#da-code").value||null):null;
+    const _demi=$("#da-demi").value==="1";const _he=_demi?DEFAULT_HEURES/2:DEFAULT_HEURES;
+    const _ids=[...new Set([_t.contremaitreId,...(_t.membres||[])].filter(Boolean))];
+    let _n=0,_vsk=0;
+    try{for(const _id of _ids){
+      const _r=DATA.ressources.find(x=>x.id===_id);if(!_r)continue;
+      if(_r.type==="humaine"&&onVacation(_id,date)){_vsk++;continue;}
+      if((DATA.affectations||[]).some(a=>a.ressourceId===_id&&a.projetId===projetId&&(a.codeId||null)===(_cid||null)&&coversDay(a,date)))continue;
+      await idbPut("affectations",{id:uid("a"),projetId,ressourceId:_id,dateDebut:date,dateFin:date,demi:_demi,heures:_he,operateurId:null,codeId:_cid,role:""});_n++;
+    }}catch(err){toast("Erreur : "+(err&&err.message||err),"err");return;}
+    await loadAll();closeModal();
+    toast("👥 "+_t.nom+" : "+_n+" ressource(s) ajoutée(s)"+(_vsk?" ("+_vsk+" en vacances)":""),"ok");
+    if(typeof renderDispatch==="function")renderDispatch();
+    return;
+  }
   const r=DATA.ressources.find(x=>x.id===rid);const demi=$("#da-demi").value==="1";
   const codeId=(projHasCodes(projetId)&&$("#da-code"))?($("#da-code").value||null):null;
   const ex=affId?(DATA.affectations||[]).find(a=>a.id===affId):null;
